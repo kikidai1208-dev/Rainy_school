@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#dceaf5">
+<title>雨天通行小冒險</title>
+<style>
+:root{--ink:#493b35;--cream:#fff9ef;--blue:#7ab9e5;--pink:#f5b8b0}
+*{box-sizing:border-box}body{margin:0;background:#e9f0f5;color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;display:flex;justify-content:center;min-height:100vh}
+.app{width:min(100%,1050px);padding:12px;display:flex;flex-direction:column;gap:10px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+h1{font-size:clamp(20px,4vw,30px);margin:2px 0;color:#59463c}
+.pill{background:#fff;border:1px solid #d9cfc5;border-radius:999px;padding:6px 12px;font-size:13px}
+.stage{position:relative;width:100%;aspect-ratio:16/9;min-height:250px;max-height:65vh;overflow:hidden;border:5px solid #fff;border-radius:18px;background:#b9cfe3;box-shadow:0 5px 18px #53687922}
+#bg{position:absolute;width:100%;height:100%;object-fit:cover;inset:0}
+.shade{position:absolute;inset:0;background:linear-gradient(0deg,#27394b44,transparent 45%);pointer-events:none}
+#player{position:absolute;bottom:0;left:5%;height:78%;width:auto;max-width:none;max-height:100%;object-fit:contain;transform:none;transform-origin:bottom left;filter:drop-shadow(0 4px 2px #27394b22);transition:left .28s linear}
+.hud{position:absolute;top:10px;left:10px;background:#fffdf0e8;border-radius:12px;padding:8px 12px;font-size:clamp(12px,2vw,15px);max-width:70%}
+.dialog{background:#fffdf7;border:2px solid #ead9c7;border-radius:15px;padding:12px 15px;line-height:1.55}
+.dialog strong{color:#805e47}.buttons{display:flex;gap:8px;flex-wrap:wrap}
+button{border:0;border-radius:12px;padding:11px 16px;background:#7ab9e5;color:#17354b;font-weight:700;font-size:15px;cursor:pointer;touch-action:manipulation}
+button.secondary{background:#f4d4a1;color:#59402b}button:disabled{opacity:.45;cursor:not-allowed}
+.controls{display:flex;align-items:center;justify-content:center;gap:18px}
+.move{width:74px;height:52px;font-size:24px;background:#fff;border:2px solid #b8d3e7;box-shadow:0 3px 0 #a8c1d3}
+.small{font-size:12px;color:#667783;text-align:center}
+.choice{display:none;position:absolute;inset:0;background:#253746aa;align-items:center;justify-content:center;padding:14px}
+.choice-card{width:min(92%,520px);background:#fffdf7;border:3px solid #f2d8b6;border-radius:18px;padding:18px;text-align:center;box-shadow:0 10px 30px #172c3c55}
+.choice-card h2{margin:0 0 8px;font-size:clamp(18px,3vw,24px)}
+.choice-card p{margin:5px 0 14px}
+.choice-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choice-actions button{min-height:58px}
+.end{display:none;text-align:center;background:#fffdf7;border:2px solid #ead9c7;border-radius:16px;padding:16px}
+@media(max-width:560px){.app{padding:8px}.stage{min-height:220px}.choice-actions{grid-template-columns:1fr}button{font-size:14px}.move{width:68px}}
+</style>
+</head>
+<body>
+<main class="app">
+<header><h1>☔ 雨天通行小冒險</h1><span class="pill" id="progress">第 1 / 6 站</span></header>
+<section class="stage" id="stage" aria-label="遊戲場景">
+<img id="bg" src="home.png" alt="家中場景">
+<div class="shade"></div>
+<div class="hud" id="sceneName">出發前的家中</div>
+<img id="player" src="idle_normal.png" alt="主角">
+<div class="choice" id="choice">
+  <div class="choice-card">
+    <h2 id="choiceTitle">遇到狀況了！</h2>
+    <p id="choiceText"></p>
+    <div class="choice-actions" id="choiceActions"></div>
+  </div>
+</div>
+</section>
+<section class="dialog" id="story"><strong>小雨：</strong>今天下雨了！先整理好雨具，再出發去學校吧。</section>
+<div class="controls">
+<button class="move" id="left" aria-label="向左">◀</button>
+<div class="small">按住左右鍵移動角色<br>平板／手機可使用下方按鈕</div>
+<button class="move" id="right" aria-label="向右">▶</button>
+</div>
+<div class="buttons">
+<button id="continue" class="secondary">進入下一個場景 →</button>
+<button id="restart" style="background:#e9e1d9">重新開始</button>
+</div>
+<section class="end" id="ending">
+<h2 id="endingTitle">抵達學校！</h2><p id="endingText"></p>
+<button id="again">再玩一次</button>
+</section>
+</main>
+<script>
+const scenes=[
+ {name:"出發前的家中",bg:"home.png",text:"雨越下越大了！出門前，先想想要怎麼準備雨具。",outfit:"normal"},
+ {name:"雨中的街道",bg:"street.png",text:"走在人行道上，記得留意路面與來往行人。",outfit:"raincoat"},
+ {name:"學校操場",bg:"playground.png",text:"到達校園了！操場地面濕滑，通行時要注意。",outfit:"raincoat"},
+ {name:"走廊：人多的地方",bg:"corridor_running.png",text:"走廊有同學正在奔跑，這時該怎麼通過？",outfit:"raincoat",choice:{title:"走廊上有同學奔跑",text:"前方有人跑過來，怎麼做比較安全？",options:[["靠右慢慢走，留意周圍","good"],["跟著跑，快速穿過去","bad"]]}},
+ {name:"走廊：地面積水",bg:"corridor_puddle.png",text:"地上有一灘積水，走路要更加小心。",outfit:"raincoat",choice:{title:"地上有積水",text:"遇到濕滑的地面，哪個做法比較好？",options:[["放慢腳步，繞開積水","good"],["直接跑過積水","bad"]]}},
+ {name:"抵達教室",bg:"classroom.png",text:"終於到教室了！把雨具妥善整理，避免地面繼續濕滑。",outfit:"wetcoat"}
+];
+let index=0, x=4, moving=0, score=0, answered=false, finished=false, holdTimer=null;
+const $=id=>document.getElementById(id);
+function setPlayer(){
+ const outfit=scenes[index].outfit;
+ const idle={normal:"idle_normal.png",raincoat:"idle_raincoat.png",wetcoat:"idle_wetcoat.png"};
+ const walk={normal:"walk_normal.gif",raincoat:"walk_raincoat.gif",wetcoat:"walk_wetcoat.gif"};
+ $("player").src=moving?walk[outfit]:idle[outfit];
+}
+function render(){
+ const s=scenes[index];$("bg").src=s.bg;$("sceneName").textContent=s.name;
+ $("story").innerHTML="<strong>小雨：</strong>"+s.text;
+ $("progress").textContent=`第 ${index+1} / ${scenes.length} 站`;
+ x=4;$("player").style.left=x+"%";setPlayer();
+ $("choice").style.display="none";$("continue").disabled=false;
+}
+function move(dir){
+ if(finished||$("choice").style.display==="flex")return;
+ moving=dir;setPlayer();x=Math.max(4,Math.min(82,x+dir*0.8));$("player").style.left=x+"%";
+ if(x>=64 && scenes[index].choice && !answered){openChoice();return;}
+ if(dir>0 && x>=82){next();}
+}
+function stop(){moving=0;setPlayer();}
+function openChoice(){
+ moving=0;setPlayer();$("choiceTitle").textContent=scenes[index].choice.title;
+ $("choiceText").textContent=scenes[index].choice.text;
+ const wrap=$("choiceActions");wrap.innerHTML="";
+ scenes[index].choice.options.forEach(([label,type])=>{
+  const b=document.createElement("button");b.textContent=label;
+  b.className=type==="good"?"":"secondary";
+  b.onclick=()=>{answered=true;if(type==="good")score++;$("choice").style.display="none";$("story").innerHTML=type==="good"?"<strong>做得好！</strong>你選擇了較安全的方式，繼續前進。":"<strong>再想一想！</strong>這樣做可能增加通行風險，記得放慢速度、注意周圍。";$("continue").disabled=false;};
+  wrap.appendChild(b);
+ });
+ $("continue").disabled=true;$("choice").style.display="flex";
+}
+function next(){
+ if(index<scenes.length-1){index++;answered=false;render();}
+ else{finish();}
+}
+function finish(){
+ finished=true;stop();$("ending").style.display="block";$("continue").disabled=true;
+ $("endingTitle").textContent=score===2?"安全通行小達人！":"雨天通行任務完成！";
+ $("endingText").textContent=`你完成了今天的上學路程，在兩個情境中做對了 ${score} 題。雨天記得慢慢走、注意周圍、避開積水，並把雨具整理好！`;
+}
+function restart(){index=0;x=4;score=0;answered=false;finished=false;$("ending").style.display="none";render();}
+$("left").addEventListener("pointerdown",e=>{e.preventDefault();move(-1);holdTimer=setInterval(()=>move(-1),130);});
+$("right").addEventListener("pointerdown",e=>{e.preventDefault();move(1);holdTimer=setInterval(()=>move(1),130);});
+["left","right"].forEach(id=>{const el=$(id);["pointerup","pointerleave","pointercancel"].forEach(ev=>el.addEventListener(ev,()=>{clearInterval(holdTimer);stop();}));});
+document.addEventListener("keydown",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();move(e.key==="ArrowLeft"?-1:1);}});
+document.addEventListener("keyup",e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight")stop();});
+$("continue").onclick=next;$("restart").onclick=restart;$("again").onclick=restart;
+render();
+</script>
+</body></html>
